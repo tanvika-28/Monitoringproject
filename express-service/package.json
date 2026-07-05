@@ -1,0 +1,21 @@
+{
+  "name": "express-service",
+  "version": "1.0.0",
+  "description": "Express Observability Service",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.47.0",
+    "@opentelemetry/exporter-trace-otlp-grpc": "^0.52.0",
+    "@opentelemetry/sdk-node": "^0.52.0",
+    "axios": "^1.7.2",
+    "express": "^4.19.2",
+    "pg": "^8.12.0",
+    "prom-client": "^15.1.2",
+    "redis": "^4.6.14",
+    "winston": "^3.13.0"
+  }
+}

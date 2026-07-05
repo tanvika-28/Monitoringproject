@@ -1,0 +1,127 @@
+groups:
+  - name: observability_alerts
+    rules:
+      # 1. CPU Saturation (>80%)
+      - alert: HostCpuSaturation
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100) > 80
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Host CPU saturation high"
+          description: "CPU usage on {{ $labels.instance }} is {{ printf \"%.2f\" $value }}%."
+
+      - alert: ContainerCpuSaturation
+        expr: (sum by(name) (rate(container_cpu_usage_seconds_total{name=~".+"}[1m])) / sum by(name) (container_spec_cpu_quota{name=~".+"} / container_spec_cpu_period{name=~".+"})) * 100 > 80
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container CPU saturation high"
+          description: "Container {{ $labels.name }} CPU usage is {{ printf \"%.2f\" $value }}%."
+
+      # 2. Memory Leak / Saturation (>90%)
+      - alert: HostMemorySaturation
+        expr: 100 * (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 90
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Host Memory saturation high"
+          description: "Memory usage on {{ $labels.instance }} is {{ printf \"%.2f\" $value }}%."
+
+      - alert: ContainerMemorySaturation
+        expr: (container_memory_working_set_bytes{name=~".+"} / container_spec_memory_limit_bytes{name=~".+"}) * 100 > 90
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container Memory saturation high"
+          description: "Container {{ $labels.name }} memory usage is {{ printf \"%.2f\" $value }}%."
+
+      # 3. Disk usage > 85%
+      - alert: HostDiskSpaceRunningLow
+        expr: 100 * (1 - (node_filesystem_free_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})) > 85
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Host Disk Space running low"
+          description: "Disk usage on {{ $labels.instance }} is {{ printf \"%.2f\" $value }}%."
+
+      # 4. Disk I/O saturation
+      - alert: HostDiskIoSaturation
+        expr: rate(node_disk_io_time_seconds_total[1m]) > 0.8
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Host Disk I/O Saturation"
+          description: "Disk I/O time on {{ $labels.instance }} is saturated ({{ printf \"%.2f\" $value }}s per second)."
+
+      # 5. HTTP 500 error rate > 5%
+      - alert: Http5xxErrorRateHigh
+        expr: (sum by(job) (rate(http_requests_total{status=~"5.."}[1m])) / sum by(job) (rate(http_requests_total[1m]))) * 100 > 5
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "HTTP 500 error rate high"
+          description: "HTTP 5xx error rate for job {{ $labels.job }} is {{ printf \"%.2f\" $value }}%."
+
+      # 6. API latency > 2 seconds
+      - alert: ApiLatencyHigh
+        expr: histogram_quantile(0.95, sum by(le, job, route) (rate(http_request_duration_seconds_bucket[2m]))) > 2
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "API Latency high"
+          description: "95th percentile latency for {{ $labels.job }} on {{ $labels.route }} is {{ printf \"%.2f\" $value }}s."
+
+      - alert: ApiLatencyP50High
+        expr: histogram_quantile(0.50, sum by(le, job, route) (rate(http_request_duration_seconds_bucket[2m]))) > 1.5
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: "API P50 Latency high"
+          description: "50th percentile latency for {{ $labels.job }} on {{ $labels.route }} is {{ printf \"%.2f\" $value }}s."
+
+      - alert: ApiLatencyP99High
+        expr: histogram_quantile(0.99, sum by(le, job, route) (rate(http_request_duration_seconds_bucket[2m]))) > 3
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "API P99 Latency high"
+          description: "99th percentile latency for {{ $labels.job }} on {{ $labels.route }} is {{ printf \"%.2f\" $value }}s."
+
+      # 7. Database connection failures / PostgreSQL metrics
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL instance down"
+          description: "PostgreSQL instance is reporting offline."
+
+      - alert: PostgresConnectionErrors
+        expr: rate(db_connection_errors_total[1m]) > 0
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: "PostgreSQL connection errors"
+          description: "Database connection errors are occurring at a rate of {{ printf \"%.2f\" $value }}/s."
+
+      # 8. Pod/container restarts
+      - alert: ContainerRestarted
+        expr: changes(container_start_time_seconds{name=~".+"}[10m]) > 0
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container restarted"
+          description: "Container {{ $labels.name }} has restarted in the last 10 minutes."
